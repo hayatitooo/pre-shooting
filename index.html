@@ -1,0 +1,458 @@
+import React, { useState, useEffect, useRef } from 'react';
+import { Play, RotateCcw, Pause } from 'lucide-react';
+
+const VerboBlaster = () => {
+  const [score, setScore] = useState(0);
+  const [level, setLevel] = useState(1);
+  const [gameState, setGameState] = useState('menu'); // menu, playing, paused, gameover
+  const [fallingVerbs, setFallingVerbs] = useState([]);
+  const [bullets, setBullets] = useState([]);
+  const [explosions, setExplosions] = useState([]);
+  const gameLoopRef = useRef(null);
+  const verbIdCounter = useRef(0);
+  const bulletIdCounter = useRef(0);
+
+  // イタリア語動詞データベース（日常会話で重要な60動詞）
+  const verbs = [
+    // 超頻出動詞
+    { infinitive: 'essere', conjugations: { io: 'sono', tu: 'sei', lui: 'è', noi: 'siamo', voi: 'siete', loro: 'sono' }},
+    { infinitive: 'avere', conjugations: { io: 'ho', tu: 'hai', lui: 'ha', noi: 'abbiamo', voi: 'avete', loro: 'hanno' }},
+    { infinitive: 'fare', conjugations: { io: 'faccio', tu: 'fai', lui: 'fa', noi: 'facciamo', voi: 'fate', loro: 'fanno' }},
+    { infinitive: 'andare', conjugations: { io: 'vado', tu: 'vai', lui: 'va', noi: 'andiamo', voi: 'andate', loro: 'vanno' }},
+    { infinitive: 'dire', conjugations: { io: 'dico', tu: 'dici', lui: 'dice', noi: 'diciamo', voi: 'dite', loro: 'dicono' }},
+    { infinitive: 'dare', conjugations: { io: 'do', tu: 'dai', lui: 'dà', noi: 'diamo', voi: 'date', loro: 'danno' }},
+    { infinitive: 'sapere', conjugations: { io: 'so', tu: 'sai', lui: 'sa', noi: 'sappiamo', voi: 'sapete', loro: 'sanno' }},
+    { infinitive: 'potere', conjugations: { io: 'posso', tu: 'puoi', lui: 'può', noi: 'possiamo', voi: 'potete', loro: 'possono' }},
+    { infinitive: 'volere', conjugations: { io: 'voglio', tu: 'vuoi', lui: 'vuole', noi: 'vogliamo', voi: 'volete', loro: 'vogliono' }},
+    { infinitive: 'venire', conjugations: { io: 'vengo', tu: 'vieni', lui: 'viene', noi: 'veniamo', voi: 'venite', loro: 'vengono' }},
+    
+    // 日常動作
+    { infinitive: 'mangiare', conjugations: { io: 'mangio', tu: 'mangi', lui: 'mangia', noi: 'mangiamo', voi: 'mangiate', loro: 'mangiano' }},
+    { infinitive: 'bere', conjugations: { io: 'bevo', tu: 'bevi', lui: 'beve', noi: 'beviamo', voi: 'bevete', loro: 'bevono' }},
+    { infinitive: 'dormire', conjugations: { io: 'dormo', tu: 'dormi', lui: 'dorme', noi: 'dormiamo', voi: 'dormite', loro: 'dormono' }},
+    { infinitive: 'parlare', conjugations: { io: 'parlo', tu: 'parli', lui: 'parla', noi: 'parliamo', voi: 'parlate', loro: 'parlano' }},
+    { infinitive: 'lavorare', conjugations: { io: 'lavoro', tu: 'lavori', lui: 'lavora', noi: 'lavoriamo', voi: 'lavorate', loro: 'lavorano' }},
+    { infinitive: 'studiare', conjugations: { io: 'studio', tu: 'studi', lui: 'studia', noi: 'studiamo', voi: 'studiate', loro: 'studiano' }},
+    { infinitive: 'vedere', conjugations: { io: 'vedo', tu: 'vedi', lui: 'vede', noi: 'vediamo', voi: 'vedete', loro: 'vedono' }},
+    { infinitive: 'sentire', conjugations: { io: 'sento', tu: 'senti', lui: 'sente', noi: 'sentiamo', voi: 'sentite', loro: 'sentono' }},
+    { infinitive: 'ascoltare', conjugations: { io: 'ascolto', tu: 'ascolti', lui: 'ascolta', noi: 'ascoltiamo', voi: 'ascoltate', loro: 'ascoltano' }},
+    { infinitive: 'guardare', conjugations: { io: 'guardo', tu: 'guardi', lui: 'guarda', noi: 'guardiamo', voi: 'guardate', loro: 'guardano' }},
+    
+    // 移動・位置
+    { infinitive: 'stare', conjugations: { io: 'sto', tu: 'stai', lui: 'sta', noi: 'stiamo', voi: 'state', loro: 'stanno' }},
+    { infinitive: 'partire', conjugations: { io: 'parto', tu: 'parti', lui: 'parte', noi: 'partiamo', voi: 'partite', loro: 'partono' }},
+    { infinitive: 'arrivare', conjugations: { io: 'arrivo', tu: 'arrivi', lui: 'arriva', noi: 'arriviamo', voi: 'arrivate', loro: 'arrivano' }},
+    { infinitive: 'tornare', conjugations: { io: 'torno', tu: 'torni', lui: 'torna', noi: 'torniamo', voi: 'tornate', loro: 'tornano' }},
+    { infinitive: 'uscire', conjugations: { io: 'esco', tu: 'esci', lui: 'esce', noi: 'usciamo', voi: 'uscite', loro: 'escono' }},
+    { infinitive: 'entrare', conjugations: { io: 'entro', tu: 'entri', lui: 'entra', noi: 'entriamo', voi: 'entrate', loro: 'entrano' }},
+    { infinitive: 'salire', conjugations: { io: 'salgo', tu: 'sali', lui: 'sale', noi: 'saliamo', voi: 'salite', loro: 'salgono' }},
+    { infinitive: 'scendere', conjugations: { io: 'scendo', tu: 'scendi', lui: 'scende', noi: 'scendiamo', voi: 'scendete', loro: 'scendono' }},
+    
+    // コミュニケーション
+    { infinitive: 'chiamare', conjugations: { io: 'chiamo', tu: 'chiami', lui: 'chiama', noi: 'chiamiamo', voi: 'chiamate', loro: 'chiamano' }},
+    { infinitive: 'rispondere', conjugations: { io: 'rispondo', tu: 'rispondi', lui: 'risponde', noi: 'rispondiamo', voi: 'rispondete', loro: 'rispondono' }},
+    { infinitive: 'chiedere', conjugations: { io: 'chiedo', tu: 'chiedi', lui: 'chiede', noi: 'chiediamo', voi: 'chiedete', loro: 'chiedono' }},
+    { infinitive: 'capire', conjugations: { io: 'capisco', tu: 'capisci', lui: 'capisce', noi: 'capiamo', voi: 'capite', loro: 'capiscono' }},
+    { infinitive: 'conoscere', conjugations: { io: 'conosco', tu: 'conosci', lui: 'conosce', noi: 'conosciamo', voi: 'conoscete', loro: 'conoscono' }},
+    { infinitive: 'pensare', conjugations: { io: 'penso', tu: 'pensi', lui: 'pensa', noi: 'pensiamo', voi: 'pensate', loro: 'pensano' }},
+    
+    // 感情・状態
+    { infinitive: 'amare', conjugations: { io: 'amo', tu: 'ami', lui: 'ama', noi: 'amiamo', voi: 'amate', loro: 'amano' }},
+    { infinitive: 'piacere', conjugations: { io: 'piaccio', tu: 'piaci', lui: 'piace', noi: 'piacciamo', voi: 'piacete', loro: 'piacciono' }},
+    { infinitive: 'preferire', conjugations: { io: 'preferisco', tu: 'preferisci', lui: 'preferisce', noi: 'preferiamo', voi: 'preferite', loro: 'preferiscono' }},
+    { infinitive: 'credere', conjugations: { io: 'credo', tu: 'credi', lui: 'crede', noi: 'crediamo', voi: 'credete', loro: 'credono' }},
+    { infinitive: 'sperare', conjugations: { io: 'spero', tu: 'speri', lui: 'spera', noi: 'speriamo', voi: 'sperate', loro: 'sperano' }},
+    
+    // 日常生活
+    { infinitive: 'vivere', conjugations: { io: 'vivo', tu: 'vivi', lui: 'vive', noi: 'viviamo', voi: 'vivete', loro: 'vivono' }},
+    { infinitive: 'abitare', conjugations: { io: 'abito', tu: 'abiti', lui: 'abita', noi: 'abitiamo', voi: 'abitate', loro: 'abitano' }},
+    { infinitive: 'comprare', conjugations: { io: 'compro', tu: 'compri', lui: 'compra', noi: 'compriamo', voi: 'comprate', loro: 'comprano' }},
+    { infinitive: 'vendere', conjugations: { io: 'vendo', tu: 'vendi', lui: 'vende', noi: 'vendiamo', voi: 'vendete', loro: 'vendono' }},
+    { infinitive: 'pagare', conjugations: { io: 'pago', tu: 'paghi', lui: 'paga', noi: 'paghiamo', voi: 'pagate', loro: 'pagano' }},
+    { infinitive: 'cercare', conjugations: { io: 'cerco', tu: 'cerchi', lui: 'cerca', noi: 'cerchiamo', voi: 'cercate', loro: 'cercano' }},
+    { infinitive: 'trovare', conjugations: { io: 'trovo', tu: 'trovi', lui: 'trova', noi: 'troviamo', voi: 'trovate', loro: 'trovano' }},
+    { infinitive: 'perdere', conjugations: { io: 'perdo', tu: 'perdi', lui: 'perde', noi: 'perdiamo', voi: 'perdete', loro: 'perdono' }},
+    { infinitive: 'aprire', conjugations: { io: 'apro', tu: 'apri', lui: 'apre', noi: 'apriamo', voi: 'aprite', loro: 'aprono' }},
+    { infinitive: 'chiudere', conjugations: { io: 'chiudo', tu: 'chiudi', lui: 'chiude', noi: 'chiudiamo', voi: 'chiudete', loro: 'chiudono' }},
+    
+    // その他重要動詞
+    { infinitive: 'prendere', conjugations: { io: 'prendo', tu: 'prendi', lui: 'prende', noi: 'prendiamo', voi: 'prendete', loro: 'prendono' }},
+    { infinitive: 'mettere', conjugations: { io: 'metto', tu: 'metti', lui: 'mette', noi: 'mettiamo', voi: 'mettete', loro: 'mettono' }},
+    { infinitive: 'portare', conjugations: { io: 'porto', tu: 'porti', lui: 'porta', noi: 'portiamo', voi: 'portate', loro: 'portano' }},
+    { infinitive: 'lasciare', conjugations: { io: 'lascio', tu: 'lasci', lui: 'lascia', noi: 'lasciamo', voi: 'lasciate', loro: 'lasciano' }},
+    { infinitive: 'tenere', conjugations: { io: 'tengo', tu: 'tieni', lui: 'tiene', noi: 'teniamo', voi: 'tenete', loro: 'tengono' }},
+    { infinitive: 'ricordare', conjugations: { io: 'ricordo', tu: 'ricordi', lui: 'ricorda', noi: 'ricordiamo', voi: 'ricordate', loro: 'ricordano' }},
+    { infinitive: 'dimenticare', conjugations: { io: 'dimentico', tu: 'dimentichi', lui: 'dimentica', noi: 'dimentichiamo', voi: 'dimenticate', loro: 'dimenticano' }},
+    { infinitive: 'aspettare', conjugations: { io: 'aspetto', tu: 'aspetti', lui: 'aspetta', noi: 'aspettiamo', voi: 'aspettate', loro: 'aspettano' }},
+    { infinitive: 'scrivere', conjugations: { io: 'scrivo', tu: 'scrivi', lui: 'scrive', noi: 'scriviamo', voi: 'scrivete', loro: 'scrivono' }},
+    { infinitive: 'leggere', conjugations: { io: 'leggo', tu: 'leggi', lui: 'legge', noi: 'leggiamo', voi: 'leggete', loro: 'leggono' }},
+    { infinitive: 'giocare', conjugations: { io: 'gioco', tu: 'giochi', lui: 'gioca', noi: 'giochiamo', voi: 'giocate', loro: 'giocano' }}
+  ];
+
+  const pronouns = ['io', 'tu', 'lui', 'noi', 'voi', 'loro'];
+
+  // ゲーム開始
+  const startGame = () => {
+    setScore(0);
+    setLevel(1);
+    setFallingVerbs([]);
+    setBullets([]);
+    setExplosions([]);
+    setGameState('playing');
+  };
+
+  // スコアに応じたレベル計算
+  const calculateLevel = (currentScore) => {
+    if (currentScore < 100) return 1;
+    if (currentScore < 500) return 2;
+    return Math.floor((currentScore - 500) / 500) + 3;
+  };
+
+  // レベルに応じた出現頻度を計算
+  const getSpawnChance = (currentLevel) => {
+    // レベル1: 70%の確率で出現
+    // レベル2以降: レベルが上がるごとに出現確率が大幅に上がる
+    const baseChance = 0.7;
+    const increase = (currentLevel - 1) * 0.25;
+    return Math.min(baseChance + increase, 1.0); // 最大100%
+  };
+  // 動詞を生成（活用形を選んで落とす）
+  const spawnVerb = () => {
+    const randomVerb = verbs[Math.floor(Math.random() * verbs.length)];
+    const randomPronoun = pronouns[Math.floor(Math.random() * pronouns.length)];
+    const conjugatedForm = randomVerb.conjugations[randomPronoun];
+    
+    const newVerb = {
+      id: verbIdCounter.current++,
+      infinitive: randomVerb.infinitive,
+      conjugatedForm: conjugatedForm,
+      correctPronoun: randomPronoun,
+      x: Math.random() * 70 + 15, // 15-85%の位置
+      y: -5,
+      speed: 0.5 + Math.random() * 0.3
+    };
+    setFallingVerbs(prev => [...prev, newVerb]);
+  };
+
+  // 弾を発射（主語の弾） - 最も近い動詞に向かう
+  const shoot = (pronoun) => {
+    if (gameState !== 'playing' || fallingVerbs.length === 0) return;
+
+    // 最も近い動詞を見つける
+    let closestVerb = fallingVerbs[0];
+    let minDistance = Infinity;
+    
+    fallingVerbs.forEach(verb => {
+      const distance = Math.sqrt(
+        Math.pow(50 - verb.x, 2) + Math.pow(85 - verb.y, 2)
+      );
+      if (distance < minDistance) {
+        minDistance = distance;
+        closestVerb = verb;
+      }
+    });
+
+    // 弾の方向を計算
+    const dx = closestVerb.x - 50;
+    const dy = closestVerb.y - 85;
+    const distance = Math.sqrt(dx * dx + dy * dy);
+    
+    const newBullet = {
+      id: bulletIdCounter.current++,
+      pronoun,
+      x: 50,
+      y: 85,
+      targetX: closestVerb.x,
+      targetY: closestVerb.y,
+      vx: (dx / distance) * 3,
+      vy: (dy / distance) * 3,
+      speed: 3
+    };
+    setBullets(prev => [...prev, newBullet]);
+  };
+
+  // 衝突判定
+  const checkCollision = (bullet, verb) => {
+    const distance = Math.sqrt(
+      Math.pow(bullet.x - verb.x, 2) + Math.pow(bullet.y - verb.y, 2)
+    );
+    return distance < 8;
+  };
+
+  // ゲームループ
+  useEffect(() => {
+    if (gameState !== 'playing') return;
+
+    gameLoopRef.current = setInterval(() => {
+      // 動詞を下に移動
+      setFallingVerbs(prev => {
+        const updated = prev.map(verb => ({
+          ...verb,
+          y: verb.y + verb.speed
+        })).filter(verb => {
+          if (verb.y > 100) {
+            setGameState('gameover');
+            return false;
+          }
+          return true;
+        });
+        return updated;
+      });
+
+      // 弾を移動（ターゲットに向かう）
+      setBullets(prev => {
+        return prev.map(bullet => ({
+          ...bullet,
+          x: bullet.x + bullet.vx,
+          y: bullet.y + bullet.vy
+        })).filter(bullet => bullet.y > -5 && bullet.y < 105 && bullet.x > -5 && bullet.x < 105);
+      });
+
+      // 衝突判定
+      setBullets(prevBullets => {
+        const remainingBullets = [];
+        const bulletsToRemove = new Set();
+        
+        prevBullets.forEach(bullet => {
+          let hit = false;
+          
+          setFallingVerbs(prevVerbs => {
+            const remainingVerbs = [];
+            
+            prevVerbs.forEach(verb => {
+              if (!bulletsToRemove.has(bullet.id) && checkCollision(bullet, verb)) {
+                // 正しい主語かチェック
+                if (bullet.pronoun === verb.correctPronoun) {
+                  // 正解！
+                  setScore(prevScore => {
+                    const newScore = prevScore + 10;
+                    // レベルアップチェック
+                    const newLevel = calculateLevel(newScore);
+                    if (newLevel > level) {
+                      setLevel(newLevel);
+                    }
+                    return newScore;
+                  });
+                  setExplosions(prev => [...prev, { 
+                    id: Math.random(), 
+                    x: verb.x, 
+                    y: verb.y,
+                    text: `✓ ${bullet.pronoun} ${verb.conjugatedForm}`
+                  }]);
+                  bulletsToRemove.add(bullet.id);
+                  hit = true;
+                } else {
+                  // 不正解の場合は弾だけ消える
+                  setExplosions(prev => [...prev, { 
+                    id: Math.random(), 
+                    x: verb.x, 
+                    y: verb.y,
+                    text: '✗'
+                  }]);
+                  bulletsToRemove.add(bullet.id);
+                  remainingVerbs.push(verb);
+                  hit = true;
+                }
+              } else {
+                remainingVerbs.push(verb);
+              }
+            });
+            
+            return remainingVerbs;
+          });
+          
+          if (!bulletsToRemove.has(bullet.id)) {
+            remainingBullets.push(bullet);
+          }
+        });
+        
+        return remainingBullets;
+      });
+
+      // 爆発エフェクトを消す
+      setExplosions(prev => 
+        prev.filter(exp => Date.now() - (exp.time || Date.now()) < 800)
+          .map(exp => ({ ...exp, time: exp.time || Date.now() }))
+      );
+    }, 50);
+
+    // 定期的に動詞を生成（レベルに応じて頻度が変わる）
+    const spawnInterval = setInterval(() => {
+      const currentLevel = calculateLevel(score);
+      const spawnChance = getSpawnChance(currentLevel);
+      if (Math.random() < spawnChance) {
+        spawnVerb();
+      }
+    }, 2000);
+
+    return () => {
+      clearInterval(gameLoopRef.current);
+      clearInterval(spawnInterval);
+    };
+  }, [gameState, fallingVerbs.length]);
+
+  return (
+    <div className="w-full h-screen bg-gradient-to-b from-purple-900 to-purple-700 flex flex-col items-center justify-center p-4">
+      {gameState === 'menu' && (
+        <div className="text-center space-y-6">
+          <h1 className="text-5xl font-bold text-white mb-2">🎯 Verbo Blaster</h1>
+          <p className="text-xl text-purple-100">イタリア語動詞シューティング</p>
+          <div className="bg-white bg-opacity-20 p-6 rounded-lg text-white space-y-3">
+            <p className="text-lg font-bold">📝 ゲームルール</p>
+            <p>⬇️ 上から活用形の動詞が落ちてくる</p>
+            <p>🎮 正しい主語を選んで撃破しよう！</p>
+            <p>💡 例：「andiamo」→ 正解は「noi」</p>
+            <p>⚠️ 動詞が画面下に到達するとゲームオーバー</p>
+          </div>
+          <button
+            onClick={startGame}
+            className="bg-green-500 hover:bg-green-600 text-white px-8 py-4 rounded-lg text-xl font-bold flex items-center gap-2 mx-auto"
+          >
+            <Play size={24} />
+            スタート
+          </button>
+        </div>
+      )}
+
+      {gameState === 'playing' && (
+        <div className="w-full max-w-4xl h-full flex flex-col">
+          {/* スコア表示 */}
+          <div className="bg-white bg-opacity-20 rounded-lg p-4 mb-4 flex justify-between items-center">
+            <div className="flex gap-6 items-center">
+              <div className="text-2xl font-bold text-white">
+                スコア: {score}
+              </div>
+              <div className="text-xl font-bold text-yellow-300">
+                レベル: {level}
+              </div>
+            </div>
+            <button
+              onClick={() => setGameState('paused')}
+              className="bg-yellow-500 hover:bg-yellow-600 text-white px-4 py-2 rounded-lg"
+            >
+              <Pause size={20} />
+            </button>
+          </div>
+
+          {/* ゲームエリア */}
+          <div className="flex-1 bg-black bg-opacity-30 rounded-lg relative overflow-hidden">
+            {/* 落ちてくる活用形 */}
+            {fallingVerbs.map(verb => (
+              <div
+                key={verb.id}
+                className="absolute transform -translate-x-1/2 -translate-y-1/2"
+                style={{
+                  left: `${verb.x}%`,
+                  top: `${verb.y}%`,
+                  transition: 'none'
+                }}
+              >
+                <div className="bg-red-500 text-white px-4 py-2 rounded-full font-bold shadow-lg text-center">
+                  <div className="text-lg">{verb.conjugatedForm}</div>
+                  <div className="text-xs opacity-75">({verb.infinitive})</div>
+                </div>
+              </div>
+            ))}
+
+            {/* 弾（主語） */}
+            {bullets.map(bullet => (
+              <div
+                key={bullet.id}
+                className="absolute transform -translate-x-1/2 -translate-y-1/2"
+                style={{
+                  left: `${bullet.x}%`,
+                  top: `${bullet.y}%`,
+                  transition: 'none'
+                }}
+              >
+                <div className="bg-yellow-400 text-purple-900 px-3 py-1 rounded-full text-sm font-bold shadow-lg">
+                  {bullet.pronoun}
+                </div>
+              </div>
+            ))}
+
+            {/* 爆発エフェクト */}
+            {explosions.map(exp => (
+              <div
+                key={exp.id}
+                className="absolute transform -translate-x-1/2 -translate-y-1/2 animate-ping"
+                style={{
+                  left: `${exp.x}%`,
+                  top: `${exp.y}%`
+                }}
+              >
+                <div className={`${exp.text.includes('✓') ? 'bg-green-400' : 'bg-red-400'} text-white px-3 py-1 rounded-full text-sm font-bold`}>
+                  {exp.text}
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {/* コントロールボタン */}
+          <div className="grid grid-cols-6 gap-2 mt-4">
+            {pronouns.map(pronoun => (
+              <button
+                key={pronoun}
+                onClick={() => shoot(pronoun)}
+                className="bg-purple-500 hover:bg-purple-600 active:bg-purple-700 text-white py-4 rounded-lg font-bold text-lg shadow-lg transform hover:scale-105 transition"
+              >
+                {pronoun}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {gameState === 'paused' && (
+        <div className="text-center space-y-6">
+          <h2 className="text-4xl font-bold text-white">⏸️ ポーズ中</h2>
+          <div className="space-y-2">
+            <p className="text-2xl text-white">スコア: {score}</p>
+            <p className="text-xl text-yellow-300">レベル: {level}</p>
+          </div>
+          <div className="flex gap-4 justify-center">
+            <button
+              onClick={() => setGameState('playing')}
+              className="bg-green-500 hover:bg-green-600 text-white px-6 py-3 rounded-lg font-bold"
+            >
+              再開
+            </button>
+            <button
+              onClick={() => setGameState('menu')}
+              className="bg-red-500 hover:bg-red-600 text-white px-6 py-3 rounded-lg font-bold"
+            >
+              メニューへ
+            </button>
+          </div>
+        </div>
+      )}
+
+      {gameState === 'gameover' && (
+        <div className="text-center space-y-6">
+          <h2 className="text-5xl font-bold text-white mb-2">💥 ゲームオーバー</h2>
+          <div className="space-y-2">
+            <p className="text-3xl text-yellow-300 font-bold">最終スコア: {score}</p>
+            <p className="text-2xl text-white">到達レベル: {level}</p>
+          </div>
+          <div className="flex gap-4 justify-center">
+            <button
+              onClick={startGame}
+              className="bg-green-500 hover:bg-green-600 text-white px-6 py-3 rounded-lg font-bold flex items-center gap-2"
+            >
+              <RotateCcw size={20} />
+              もう一度
+            </button>
+            <button
+              onClick={() => setGameState('menu')}
+              className="bg-purple-500 hover:bg-purple-600 text-white px-6 py-3 rounded-lg font-bold"
+            >
+              メニューへ
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
+export default VerboBlaster;
